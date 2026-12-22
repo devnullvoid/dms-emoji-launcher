@@ -40,7 +40,9 @@ test('every locale file is valid and keyed by catalog characters', () => {
         assert.ok(keys.length > 3000, file);
         for (const key of keys) {
             assert.ok(characters.has(key), file + ': ' + key);
-            assert.ok(Array.isArray(data[key]) && data[key].every(k => typeof k === 'string' && k === k.toLowerCase()), file + ': ' + key);
+            const [name, ...keywords] = data[key];
+            assert.ok(typeof name === 'string' && name.length > 0, file + ': ' + key);
+            assert.ok(keywords.every(k => typeof k === 'string' && k === k.toLowerCase()), file + ': ' + key);
         }
     }
 });

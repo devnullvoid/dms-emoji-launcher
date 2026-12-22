@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Builds locales/<lang>.json from the Unicode CLDR emoji annotations.
 
-Each output file maps a character from data/emojis.txt or data/math.txt to the
-lowercase search keywords CLDR provides for it in that language (the spoken
-name first, then the annotation keywords). The launcher loads only the file for
+Each output file maps a character from data/emojis.txt or data/math.txt to a
+list: first the character's CLDR name in that language (original casing, shown
+in the launcher), then its lowercase CLDR search keywords. The launcher loads only the file for
 the language selected in its settings.
 
 Annotations come from https://github.com/unicode-org/cldr-json, licensed under
@@ -104,12 +104,15 @@ def load_annotations(cldr_id: str, cldr_dir: Path | None) -> dict:
 
 
 def keywords_for(annotation: dict | None) -> list[str]:
-    if not annotation:
+    if not annotation or not annotation.get("tts"):
         return []
-    keywords: list[str] = []
-    for keyword in annotation.get("tts", []) + annotation.get("default", []):
+    name = annotation["tts"][0].strip()
+    seen = {name.lower()}
+    keywords = [name]
+    for keyword in annotation.get("default", []):
         lowered = keyword.strip().lower()
-        if lowered and lowered not in keywords:
+        if lowered and lowered not in seen:
+            seen.add(lowered)
             keywords.append(lowered)
     return keywords
 

@@ -17,7 +17,7 @@ QtObject {
     property string searchLanguage: "auto"
     readonly property var supportedLanguages: ["nl", "de", "fr", "es", "pt", "it", "pl", "ru", "tr", "ja", "ko", "zh", "zh-Hant"]
     readonly property string activeSearchLanguage: resolveSearchLanguage(searchLanguage, Qt.locale().name)
-    // Character -> lowercase keywords in activeSearchLanguage, from locales/<lang>.json (CLDR).
+    // Character -> [name, ...lowercase keywords] in activeSearchLanguage, from locales/<lang>.json (CLDR).
     property var localizedKeywords: ({})
 
     signal itemsChanged
@@ -352,6 +352,18 @@ QtObject {
         return Math.max(1, 5000 - bestCost);
     }
 
+    // Result row name and comment. With a search language active, the localized CLDR
+    // name is shown and the English name moves to the comment.
+    function rowText(entry, character, nerdFont) {
+        const keywords = entry.keywords.join(", ");
+        const localized = nerdFont ? null : (localizedKeywords || {})[character];
+        if (!Array.isArray(localized) || !localized[0])
+            return {name: entry.name + (nerdFont ? " (Nerd Font)" : ""), comment: keywords};
+        const name = String(localized[0]);
+        return {name: name.charAt(0).toUpperCase() + name.slice(1),
+                comment: entry.name + (keywords ? " · " + keywords : "")};
+    }
+
     function getEmptyQueryItems() {
         const cacheKey = JSON.stringify([recentEmojis, defaultSkinTone]);
         if (emptyQueryCache === null || emptyQueryCacheKey !== cacheKey) {
@@ -400,15 +412,18 @@ QtObject {
                     break;
             }
 
-            emptyQueryCache = ranked.map(candidate => ({
-                name: candidate.entry.name + (candidate.nerdFont ? " (Nerd Font)" : ""),
-                comment: candidate.entry.keywords.join(", "),
-                action: "copy:" + candidate.character,
-                icon: "unicode:" + candidate.character,
-                categories: ["Emoji & Unicode Launcher"],
-                _preScored: candidate.score,
-                _idx: candidate.index
-            }));
+            emptyQueryCache = ranked.map(candidate => {
+                const text = rowText(candidate.entry, candidate.character, candidate.nerdFont);
+                return {
+                    name: text.name,
+                    comment: text.comment,
+                    action: "copy:" + candidate.character,
+                    icon: "unicode:" + candidate.character,
+                    categories: ["Emoji & Unicode Launcher"],
+                    _preScored: candidate.score,
+                    _idx: candidate.index
+                };
+            });
             emptyQueryCacheKey = cacheKey;
         }
         // Return fresh result objects so launcher-side edits cannot corrupt
@@ -471,15 +486,18 @@ QtObject {
             }
         }
 
-        return ranked.map(candidate => ({
-            name: candidate.entry.name + (candidate.nerdFont ? " (Nerd Font)" : ""),
-            comment: candidate.entry.keywords.join(", "),
-            action: "copy:" + candidate.character,
-            icon: "unicode:" + candidate.character,
-            categories: ["Emoji & Unicode Launcher"],
-            _preScored: candidate.score,
-            _idx: candidate.order
-        }));
+        return ranked.map(candidate => {
+            const text = rowText(candidate.entry, candidate.character, candidate.nerdFont);
+            return {
+                name: text.name,
+                comment: text.comment,
+                action: "copy:" + candidate.character,
+                icon: "unicode:" + candidate.character,
+                categories: ["Emoji & Unicode Launcher"],
+                _preScored: candidate.score,
+                _idx: candidate.order
+            };
+        });
     }
 
     function trackRecentEmoji(character) {

@@ -80,14 +80,19 @@ ShellRoot {
 
             setLanguage("nl", function () {
                 check(first("rood hart") === "copy:❤️", "nl: rood hart -> " + first("rood hart"));
+                const heart = launcher.getItems("rood hart")[0];
+                check(heart.name === "Rood hart", "nl: localized name " + heart.name);
+                check(heart.comment.startsWith("Red Heart · "), "nl: English name in comment " + heart.comment);
+                check(launcher.getItems("").every(item => item.name.length > 0), "nl: empty query names");
                 check(launcher.getItems("zwaaiende hand").some(item => item.action === "copy:👋"), "nl: zwaaiende hand");
                 check(launcher.getItems("grijnzend").some(item => item.action === "copy:😀"), "nl: grijnzend");
                 check(launcher.getItems("heart")[0].action === englishHeart[0], "nl: English top result changed");
                 setLanguage("ja", function () {
-                    check(launcher.getItems("ハート").some(item => item.action === "copy:❤️"), "ja: ハート");
+                    check(launcher.getItems("ハート").some(item => item.action === "copy:❤️" && item.name === "赤いハート"), "ja: ハート");
                     check(!launcher.getItems("rood hart").some(item => item.action === "copy:❤️"), "ja: Dutch keywords still active");
                     setLanguage("", function () {
                         check(!launcher.getItems("rood hart").some(item => item.action === "copy:❤️"), "English only: Dutch matched");
+                        check(launcher.getItems("red heart")[0].name === "Red Heart", "English only: name not restored");
                         console.log("PASS: localized search");
                         completionFile.setText("passed");
                         Qt.exit(0);

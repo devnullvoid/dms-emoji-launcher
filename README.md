@@ -86,7 +86,7 @@ Access settings via DMS Settings → Plugins → Emoji & Unicode Launcher:
 
 - **Trigger**: Set custom trigger character (`:e`, `:`, `;`, `em`, etc.)
   - Avoid triggers reserved by DMS or other plugins (e.g., `/` is used for file search).
-- **Search Language**: Also match emoji names and keywords in another language. `Automatic` (default) follows the system locale; `English only` turns it off. English search always works.
+- **Search Language**: Also match emoji names and keywords in another language, and show emoji names in that language (the English name moves to the line below). `Automatic` (default) follows the system locale; `English only` turns it off. English search always works.
 - **Paste on Select**: Type selected character directly via `wtype` after copy
 - **Clipboard Backend**: Prefer `dms cl copy` with `wl-copy` fallback
 
@@ -97,7 +97,7 @@ Access settings via DMS Settings → Plugins → Emoji & Unicode Launcher:
 - `data/latin-extended.txt` — accented Latin characters for multiple languages
 - `data/math.txt` — math and general-purpose unicode symbols
 - `data/nerdfont.txt` — curated Nerd Font glyph export
-- `locales/*.json` — localized emoji keywords from [Unicode CLDR](https://cldr.unicode.org/) annotations, one file per language; only the selected language is loaded
+- `locales/*.json` — localized emoji names and keywords from [Unicode CLDR](https://cldr.unicode.org/) annotations, one file per language; only the selected language is loaded
 
 All files ship with the plugin, so search works fully offline.
 
