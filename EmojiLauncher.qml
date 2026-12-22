@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.Services
 import "catalog.js" as CatalogData
 import "defaultData.js" as DefaultData
@@ -35,29 +34,13 @@ QtObject {
     onEmojiDatabaseChanged: invalidateCaches()
     onUnicodeCharactersChanged: invalidateCaches()
     onNerdfontGlyphsChanged: invalidateCaches()
-    onLocalizedKeywordsChanged: {
-        invalidateCaches();
-        itemsChanged();
-    }
+    onLocalizedKeywordsChanged: invalidateCaches()
 
-    property var localeFile: FileView {
-        path: root.activeSearchLanguage
-            ? decodeURIComponent(Qt.resolvedUrl("locales/" + root.activeSearchLanguage + ".json").toString().replace(/^file:\/\//, ""))
-            : ""
-        onPathChanged: {
-            if (!path)
-                root.localizedKeywords = {};
-        }
-        onLoaded: {
-            try {
-                root.localizedKeywords = JSON.parse(text());
-            } catch (error) {
-                console.warn("emojiLauncher: invalid locale file " + path + ": " + error);
-                root.localizedKeywords = {};
-            }
-        }
-        onLoadFailed: root.localizedKeywords = {}
-    }
+    readonly property string activeLocalePath: activeSearchLanguage
+        ? decodeURIComponent(Qt.resolvedUrl("locales/" + activeSearchLanguage + ".json").toString().replace(/^file:\/\//, ""))
+        : ""
+    // Path of the locale file currently in localizedKeywords.
+    property string loadedLocalePath: ""
 
     Component.onCompleted: {
         loadSettings();
@@ -89,6 +72,32 @@ QtObject {
         recentEmojis = storedRecent.length > 0 ? storedRecent.split(",") : [];
         defaultSkinTone = pluginService.loadPluginData("emojiLauncher", "defaultSkinTone", "");
         searchLanguage = pluginService.loadPluginData("emojiLauncher", "searchLanguage", "auto");
+    }
+
+    // Loads the selected locale file into localizedKeywords once per language.
+    // The launcher does not re-query on itemsChanged, so getItems() calls this to read
+    // the file (blocking) before the first search after startup or a language change.
+    function ensureLocalizedKeywords() {
+        const path = activeLocalePath;
+        if (path === loadedLocalePath)
+            return;
+        loadedLocalePath = path;
+        let keywords = {};
+        if (path) {
+            // A fresh FileView per read: a reused one can return the previous file's
+            // text right after its path changes.
+            let file = null;
+            try {
+                file = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true; path: "
+                                          + JSON.stringify(path) + " }", root, "localeFile");
+                keywords = JSON.parse(file.text());
+            } catch (error) {
+                console.warn("emojiLauncher: cannot read locale file " + path + ": " + error);
+            }
+            if (file)
+                file.destroy();
+        }
+        localizedKeywords = keywords;
     }
 
     // Maps the setting and a Qt locale name such as "nl_NL" or "zh_TW" to a locale file.
@@ -365,6 +374,7 @@ QtObject {
     }
 
     function getEmptyQueryItems() {
+        ensureLocalizedKeywords();
         const cacheKey = JSON.stringify([recentEmojis, defaultSkinTone]);
         if (emptyQueryCache === null || emptyQueryCacheKey !== cacheKey) {
             const recentMap = {};
@@ -442,6 +452,7 @@ QtObject {
         const SKIN_TONE_BOOST = 300;
         const SKIN_MODIFIERS = ["\uD83C\uDFFB", "\uD83C\uDFFC", "\uD83C\uDFFD", "\uD83C\uDFFE", "\uD83C\uDFFF"];
 
+        ensureLocalizedKeywords();
         if (searchIndex === null)
             buildSearchIndex();
         const haystacks = searchIndex.haystacks;

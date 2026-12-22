@@ -40,30 +40,18 @@ ShellRoot {
         Qt.exit(1);
     }
 
-    // Each step switches the language, then waits for the locale file to load.
+    // Each step switches the language and continues with the next step.
     function setLanguage(language, next) {
         const previous = launcher.localizedKeywords;
         settings.language = language;
         settings.pluginDataChanged("emojiLauncher");
-        let tries = 0;
-        const poll = function () {
-            try {
-                const loaded = launcher.localizedKeywords;
-                if (loaded !== previous && (language === "") === (Object.keys(loaded).length === 0)) {
-                    next();
-                    return;
-                }
-                check(++tries < 200, "Locale " + language + " did not load");
-                pollTimer.callback = poll;
-                pollTimer.restart();
-            } catch (error) {
-                fail(error);
-            }
-        };
-        poll();
+        // The very next search must see the new language, without waiting.
+        launcher.getItems("x");
+        const loaded = launcher.localizedKeywords;
+        check(loaded !== previous && (language === "") === (Object.keys(loaded).length === 0),
+              "Locale " + language + " was not loaded by the first search");
+        next();
     }
-
-    Timer { id: pollTimer; interval: 20; property var callback: null; onTriggered: callback() }
 
     Component.onCompleted: Qt.callLater(function () {
         try {
