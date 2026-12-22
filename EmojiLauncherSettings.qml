@@ -154,4 +154,58 @@ PluginSettings {
             }
         }
     }
+
+    Rectangle {
+        width: parent.width
+        height: 1
+        color: Theme.outline
+        opacity: 0.3
+    }
+
+    StyledText {
+        width: parent.width
+        text: "Keyboard Shortcut"
+        font.pixelSize: Theme.fontSizeMedium
+        font.weight: Font.Medium
+        color: Theme.surfaceText
+    }
+
+    StyledText {
+        width: parent.width
+        text: "Open the emoji search with one key press, like Win+. on Windows: bind a shortcut to this command (Settings → Keybinds, action type Spawn, or your compositor config). It opens the launcher with your trigger already typed."
+        font.pixelSize: Theme.fontSizeSmall
+        color: Theme.surfaceVariantText
+        wrapMode: Text.WordWrap
+    }
+
+    Rectangle {
+        width: parent.width
+        height: commandText.implicitHeight + Theme.spacingS * 2
+        radius: Theme.cornerRadius
+        color: Theme.surfaceContainerHigh
+
+        // Selectable so it can be copied into the keybind editor or a config file.
+        TextEdit {
+            id: commandText
+            anchors.fill: parent
+            anchors.margins: Theme.spacingS
+            text: "dms ipc call emojiLauncher toggle"
+            readOnly: true
+            selectByMouse: true
+            font.family: "monospace"
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceText
+            selectionColor: Theme.primary
+            selectedTextColor: Theme.primaryText
+        }
+    }
+
+    StyledText {
+        width: parent.width
+        bottomPadding: Theme.spacingL
+        text: "Use open instead of toggle to keep the launcher open when the shortcut is pressed again."
+        font.pixelSize: Theme.fontSizeSmall
+        color: Theme.surfaceVariantText
+        wrapMode: Text.WordWrap
+    }
 }

@@ -16,6 +16,7 @@ Recently used characters are stored in DMS's plugin state file, keeping `plugin_
 - **Smart Search** - Search by name, character, or keywords with tokenized multi-word matching (for example: `french e`, `latin tilde n`)
 - **Fast Empty Searches** - Blank or whitespace-only input reuses a bounded 50-item list, preserving recent-character and preferred-skin-tone ordering
 - **Configurable Trigger** - Default `:e` or set your own trigger
+- **Keyboard Shortcut** - `dms ipc call emojiLauncher toggle` opens the emoji search directly; bind it to a key
 - **Toast Notifications** - Visual feedback for every action
 
 ## Installation
@@ -57,6 +58,28 @@ Note: Avoid triggers reserved by DMS or other plugins (e.g., `/` is used for fil
    - `:e french e` - Find French accented e variants near the top
    - `:e latin tilde n` - Find ñ / Ñ near the top
 4. Select item and press Enter to copy
+
+### Keyboard Shortcut
+Open the emoji search with one key press, like Win+. on Windows. The plugin registers an IPC target that opens the launcher with your trigger already typed (custom triggers included):
+
+```sh
+dms ipc call emojiLauncher toggle   # open, or close when already open
+dms ipc call emojiLauncher open     # always open
+```
+
+Bind it in **Settings → Keybinds** (action type *Spawn*), or in your compositor config:
+
+```kdl
+// niri
+Mod+Period hotkey-overlay-title="Emoji" { spawn "dms" "ipc" "call" "emojiLauncher" "toggle"; }
+```
+
+```ini
+# Hyprland
+bind = SUPER, period, exec, dms ipc call emojiLauncher toggle
+```
+
+Mod+Period is only an example: niri's default config uses it for `expel-window-from-column`, so pick a free key or rebind that one.
 
 ## Search Examples
 
