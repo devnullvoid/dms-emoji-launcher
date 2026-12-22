@@ -5,16 +5,21 @@
   "version": "1.7.4",
   "author": "devnullvoid",
   "icon": "emoji_emotions",
-  "type": "launcher",
+  "type": "composite",
   "capabilities": [
     "emoji-search",
-    "unicode-search"
+    "unicode-search",
+    "daemon"
   ],
-  "component": "./EmojiLauncher.qml",
+  "components": {
+    "launcher": "./EmojiLauncher.qml",
+    "daemon": "./EmojiLauncherDaemon.qml"
+  },
   "settings": "./EmojiLauncherSettings.qml",
   "trigger": ":e",
   "permissions": [
     "settings_read",
     "settings_write"
-  ]
+  ],
+  "requires_dms": ">=1.5.0"
 }
