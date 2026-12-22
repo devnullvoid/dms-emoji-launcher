@@ -6,7 +6,13 @@ A DankMaterialShell (DMS) launcher plugin providing quick access to emojis, unic
 **Language**: QML (Qt Modeling Language) with Python build scripts
 **Type**: Launcher plugin for DankMaterialShell
 **Default Trigger**: `:e`
-**Version**: 1.7.4
+**Version**: 1.8.0
+
+## Recent Maintenance Notes (2026-12-22)
+
+- Localized search (#22): `locales/<lang>.json` maps catalog characters (emojis and some symbols) to lowercase CLDR keywords. `scripts/generate_locales.py` regenerates them from a pinned CLDR release; the files are large, so grep them rather than reading them.
+- The `searchLanguage` setting (`auto` = system locale, `""` = English only) selects one file, which a `FileView` loads into `localizedKeywords`. `buildSearchIndex()` appends those keywords after the English ones, so English keyword positions and result comments are unchanged; loading a file invalidates the caches.
+- `tests/localized-search.test.cjs` loads the plugin in `qs` and switches languages; it also validates every locale file.
 
 ## Recent Maintenance Notes (2026-11-13)
 

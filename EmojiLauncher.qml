@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Services
 import "catalog.js" as CatalogData
 import "defaultData.js" as DefaultData
@@ -12,6 +13,12 @@ QtObject {
     property bool pasteOnSelect: false
     property bool useDMS: true
     property string defaultSkinTone: ""
+    // "auto" follows the system locale, "" searches English only.
+    property string searchLanguage: "auto"
+    readonly property var supportedLanguages: ["nl", "de", "fr", "es", "pt", "it", "pl", "ru", "tr", "ja", "ko", "zh", "zh-Hant"]
+    readonly property string activeSearchLanguage: resolveSearchLanguage(searchLanguage, Qt.locale().name)
+    // Character -> lowercase keywords in activeSearchLanguage, from locales/<lang>.json (CLDR).
+    property var localizedKeywords: ({})
 
     signal itemsChanged
 
@@ -28,6 +35,29 @@ QtObject {
     onEmojiDatabaseChanged: invalidateCaches()
     onUnicodeCharactersChanged: invalidateCaches()
     onNerdfontGlyphsChanged: invalidateCaches()
+    onLocalizedKeywordsChanged: {
+        invalidateCaches();
+        itemsChanged();
+    }
+
+    property var localeFile: FileView {
+        path: root.activeSearchLanguage
+            ? decodeURIComponent(Qt.resolvedUrl("locales/" + root.activeSearchLanguage + ".json").toString().replace(/^file:\/\//, ""))
+            : ""
+        onPathChanged: {
+            if (!path)
+                root.localizedKeywords = {};
+        }
+        onLoaded: {
+            try {
+                root.localizedKeywords = JSON.parse(text());
+            } catch (error) {
+                console.warn("emojiLauncher: invalid locale file " + path + ": " + error);
+                root.localizedKeywords = {};
+            }
+        }
+        onLoadFailed: root.localizedKeywords = {}
+    }
 
     Component.onCompleted: {
         loadSettings();
@@ -58,6 +88,21 @@ QtObject {
         var storedRecent = loadRecentEmojis();
         recentEmojis = storedRecent.length > 0 ? storedRecent.split(",") : [];
         defaultSkinTone = pluginService.loadPluginData("emojiLauncher", "defaultSkinTone", "");
+        searchLanguage = pluginService.loadPluginData("emojiLauncher", "searchLanguage", "auto");
+    }
+
+    // Maps the setting and a Qt locale name such as "nl_NL" or "zh_TW" to a locale file.
+    function resolveSearchLanguage(setting, systemLocale) {
+        if (setting !== "auto")
+            return supportedLanguages.indexOf(setting) !== -1 ? setting : "";
+        const parts = String(systemLocale || "").split(/[_-]/);
+        const language = parts[0].toLowerCase();
+        if (language === "zh") {
+            const region = (parts[1] || "").toUpperCase();
+            return region === "TW" || region === "HK" || region === "MO" || region === "HANT" ? "zh-Hant" : "zh";
+        }
+        // English needs no extra keywords.
+        return supportedLanguages.indexOf(language) !== -1 ? language : "";
     }
 
     // Migrate once without writing settings, which may be Nix-managed/read-only.
@@ -222,13 +267,21 @@ QtObject {
         const haystacks = [];
         const keywordLists = [];
         const groups = [emojiDatabase, unicodeCharacters, nerdfontGlyphs];
+        const localized = localizedKeywords || {};
         for (let group = 0; group < groups.length; group++) {
             const entries = groups[group];
             for (let i = 0; i < entries.length; i++) {
                 const entry = entries[i];
-                const lowered = normalizeKeywords(entry.keywords);
+                let lowered = normalizeKeywords(entry.keywords);
                 const unchanged = Array.isArray(entry.keywords) && lowered.every((keyword, j) => keyword === entry.keywords[j]);
-                keywordLists.push(unchanged ? entry.keywords : lowered);
+                // Localized keywords follow the English ones, which keep their ranking positions.
+                const extra = group === 2 ? null : localized[group === 0 ? entry.emoji : entry.char];
+                if (Array.isArray(extra) && extra.length > 0) {
+                    lowered = lowered.concat(normalizeKeywords(extra));
+                    keywordLists.push(lowered);
+                } else {
+                    keywordLists.push(unchanged ? entry.keywords : lowered);
+                }
                 haystacks.push(String(entry.name || "").toLowerCase() + "\n" + lowered.join("\n"));
             }
         }

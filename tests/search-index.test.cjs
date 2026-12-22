@@ -23,7 +23,7 @@ function component(source, tone = '') {
         ],
         nerdfontGlyphs: [{char: '\uf120', name: 'Terminal', keywords: ['TERM', 'shell', 'match']}],
         searchIndex: null, emptyQueryCache: null, emptyQueryCacheKey: '',
-        recentEmojis: [], defaultSkinTone: tone,
+        recentEmojis: [], defaultSkinTone: tone, localizedKeywords: {},
     });
     // Execute the actual QML methods; generated catalog assets are not read.
     const methods = source.match(/^    function \w+\([^\n]*\) \{[\s\S]*?^    \}/gm);
