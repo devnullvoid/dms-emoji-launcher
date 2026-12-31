@@ -6,7 +6,7 @@ A DankMaterialShell (DMS) launcher plugin providing quick access to emojis, unic
 **Language**: QML (Qt Modeling Language) with Python build scripts
 **Type**: Launcher plugin for DankMaterialShell
 **Default Trigger**: `:e`
-**Version**: 1.7.4
+**Version**: 1.7.5
 
 ## Recent Maintenance Notes (2026-12-22)
 
