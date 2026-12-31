@@ -60,6 +60,30 @@ PluginSettings {
         ]
     }
 
+    SelectionSetting {
+        settingKey: "searchLanguage"
+        label: "Search Language"
+        description: "Also match emoji names and keywords in this language (from Unicode CLDR). English search always works."
+        defaultValue: "auto"
+        options: [
+            { label: "Automatic (system language)", value: "auto" },
+            { label: "English only",               value: "" },
+            { label: "Nederlands",                 value: "nl" },
+            { label: "Deutsch",                    value: "de" },
+            { label: "Français",                   value: "fr" },
+            { label: "Español",                    value: "es" },
+            { label: "Português",                  value: "pt" },
+            { label: "Italiano",                   value: "it" },
+            { label: "Polski",                     value: "pl" },
+            { label: "Русский",                    value: "ru" },
+            { label: "Türkçe",                     value: "tr" },
+            { label: "日本語",                      value: "ja" },
+            { label: "한국어",                      value: "ko" },
+            { label: "简体中文",                    value: "zh" },
+            { label: "繁體中文",                    value: "zh-Hant" }
+        ]
+    }
+
     Rectangle {
         width: parent.width
         height: 1
