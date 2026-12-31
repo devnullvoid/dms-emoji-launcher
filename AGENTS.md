@@ -8,6 +8,11 @@ A DankMaterialShell (DMS) launcher plugin providing quick access to emojis, unic
 **Default Trigger**: `:e`
 **Version**: 1.7.4
 
+## Recent Maintenance Notes (2026-12-22)
+
+- The plugin is a `composite` plugin (`requires_dms >= 1.5.0`): `components.launcher` is `EmojiLauncher.qml`, `components.daemon` is `EmojiLauncherDaemon.qml`. DMS creates launcher components only on first use, so IPC lives in the daemon, which is created at startup.
+- The daemon's `IpcHandler` (`target: "emojiLauncher"`, functions `open`/`toggle`) opens the launcher via `PopoutService.open/toggleDankLauncherV2WithQuery(trigger + " ")`, using `PluginService.getPluginTrigger("emojiLauncher")` so custom triggers work. Settings and README document binding it to a key.
+
 ## Recent Maintenance Notes (2026-11-13)
 
 - Nonempty queries reuse a lazy lowercase search index; catalog replacement and `loadBundledData()` invalidate both search and empty-query caches (#23).
