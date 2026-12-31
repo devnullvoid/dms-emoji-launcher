@@ -12,6 +12,12 @@ QtObject {
     property bool pasteOnSelect: false
     property bool useDMS: true
     property string defaultSkinTone: ""
+    // "auto" follows the system locale, "" searches English only.
+    property string searchLanguage: "auto"
+    readonly property var supportedLanguages: ["nl", "de", "fr", "es", "pt", "it", "pl", "ru", "tr", "ja", "ko", "zh", "zh-Hant"]
+    readonly property string activeSearchLanguage: resolveSearchLanguage(searchLanguage, Qt.locale().name)
+    // Character -> [name, ...lowercase keywords] in activeSearchLanguage, from locales/<lang>.json (CLDR).
+    property var localizedKeywords: ({})
 
     signal itemsChanged
 
@@ -28,6 +34,13 @@ QtObject {
     onEmojiDatabaseChanged: invalidateCaches()
     onUnicodeCharactersChanged: invalidateCaches()
     onNerdfontGlyphsChanged: invalidateCaches()
+    onLocalizedKeywordsChanged: invalidateCaches()
+
+    readonly property string activeLocalePath: activeSearchLanguage
+        ? decodeURIComponent(Qt.resolvedUrl("locales/" + activeSearchLanguage + ".json").toString().replace(/^file:\/\//, ""))
+        : ""
+    // Path of the locale file currently in localizedKeywords.
+    property string loadedLocalePath: ""
 
     Component.onCompleted: {
         loadSettings();
@@ -58,6 +71,47 @@ QtObject {
         var storedRecent = loadRecentEmojis();
         recentEmojis = storedRecent.length > 0 ? storedRecent.split(",") : [];
         defaultSkinTone = pluginService.loadPluginData("emojiLauncher", "defaultSkinTone", "");
+        searchLanguage = pluginService.loadPluginData("emojiLauncher", "searchLanguage", "auto");
+    }
+
+    // Loads the selected locale file into localizedKeywords once per language.
+    // The launcher does not re-query on itemsChanged, so getItems() calls this to read
+    // the file (blocking) before the first search after startup or a language change.
+    function ensureLocalizedKeywords() {
+        const path = activeLocalePath;
+        if (path === loadedLocalePath)
+            return;
+        loadedLocalePath = path;
+        let keywords = {};
+        if (path) {
+            // A fresh FileView per read: a reused one can return the previous file's
+            // text right after its path changes.
+            let file = null;
+            try {
+                file = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true; path: "
+                                          + JSON.stringify(path) + " }", root, "localeFile");
+                keywords = JSON.parse(file.text());
+            } catch (error) {
+                console.warn("emojiLauncher: cannot read locale file " + path + ": " + error);
+            }
+            if (file)
+                file.destroy();
+        }
+        localizedKeywords = keywords;
+    }
+
+    // Maps the setting and a Qt locale name such as "nl_NL" or "zh_TW" to a locale file.
+    function resolveSearchLanguage(setting, systemLocale) {
+        if (setting !== "auto")
+            return supportedLanguages.indexOf(setting) !== -1 ? setting : "";
+        const parts = String(systemLocale || "").split(/[_-]/);
+        const language = parts[0].toLowerCase();
+        if (language === "zh") {
+            const region = (parts[1] || "").toUpperCase();
+            return region === "TW" || region === "HK" || region === "MO" || region === "HANT" ? "zh-Hant" : "zh";
+        }
+        // English needs no extra keywords.
+        return supportedLanguages.indexOf(language) !== -1 ? language : "";
     }
 
     // Migrate once without writing settings, which may be Nix-managed/read-only.
@@ -222,13 +276,21 @@ QtObject {
         const haystacks = [];
         const keywordLists = [];
         const groups = [emojiDatabase, unicodeCharacters, nerdfontGlyphs];
+        const localized = localizedKeywords || {};
         for (let group = 0; group < groups.length; group++) {
             const entries = groups[group];
             for (let i = 0; i < entries.length; i++) {
                 const entry = entries[i];
-                const lowered = normalizeKeywords(entry.keywords);
+                let lowered = normalizeKeywords(entry.keywords);
                 const unchanged = Array.isArray(entry.keywords) && lowered.every((keyword, j) => keyword === entry.keywords[j]);
-                keywordLists.push(unchanged ? entry.keywords : lowered);
+                // Localized keywords follow the English ones, which keep their ranking positions.
+                const extra = group === 2 ? null : localized[group === 0 ? entry.emoji : entry.char];
+                if (Array.isArray(extra) && extra.length > 0) {
+                    lowered = lowered.concat(normalizeKeywords(extra));
+                    keywordLists.push(lowered);
+                } else {
+                    keywordLists.push(unchanged ? entry.keywords : lowered);
+                }
                 haystacks.push(String(entry.name || "").toLowerCase() + "\n" + lowered.join("\n"));
             }
         }
@@ -299,7 +361,20 @@ QtObject {
         return Math.max(1, 5000 - bestCost);
     }
 
+    // Result row name and comment. With a search language active, the localized CLDR
+    // name is shown and the English name moves to the comment.
+    function rowText(entry, character, nerdFont) {
+        const keywords = entry.keywords.join(", ");
+        const localized = nerdFont ? null : (localizedKeywords || {})[character];
+        if (!Array.isArray(localized) || !localized[0])
+            return {name: entry.name + (nerdFont ? " (Nerd Font)" : ""), comment: keywords};
+        const name = String(localized[0]);
+        return {name: name.charAt(0).toUpperCase() + name.slice(1),
+                comment: entry.name + (keywords ? " · " + keywords : "")};
+    }
+
     function getEmptyQueryItems() {
+        ensureLocalizedKeywords();
         const cacheKey = JSON.stringify([recentEmojis, defaultSkinTone]);
         if (emptyQueryCache === null || emptyQueryCacheKey !== cacheKey) {
             const recentMap = {};
@@ -347,15 +422,18 @@ QtObject {
                     break;
             }
 
-            emptyQueryCache = ranked.map(candidate => ({
-                name: candidate.entry.name + (candidate.nerdFont ? " (Nerd Font)" : ""),
-                comment: candidate.entry.keywords.join(", "),
-                action: "copy:" + candidate.character,
-                icon: "unicode:" + candidate.character,
-                categories: ["Emoji & Unicode Launcher"],
-                _preScored: candidate.score,
-                _idx: candidate.index
-            }));
+            emptyQueryCache = ranked.map(candidate => {
+                const text = rowText(candidate.entry, candidate.character, candidate.nerdFont);
+                return {
+                    name: text.name,
+                    comment: text.comment,
+                    action: "copy:" + candidate.character,
+                    icon: "unicode:" + candidate.character,
+                    categories: ["Emoji & Unicode Launcher"],
+                    _preScored: candidate.score,
+                    _idx: candidate.index
+                };
+            });
             emptyQueryCacheKey = cacheKey;
         }
         // Return fresh result objects so launcher-side edits cannot corrupt
@@ -374,6 +452,7 @@ QtObject {
         const SKIN_TONE_BOOST = 300;
         const SKIN_MODIFIERS = ["\uD83C\uDFFB", "\uD83C\uDFFC", "\uD83C\uDFFD", "\uD83C\uDFFE", "\uD83C\uDFFF"];
 
+        ensureLocalizedKeywords();
         if (searchIndex === null)
             buildSearchIndex();
         const haystacks = searchIndex.haystacks;
@@ -418,15 +497,18 @@ QtObject {
             }
         }
 
-        return ranked.map(candidate => ({
-            name: candidate.entry.name + (candidate.nerdFont ? " (Nerd Font)" : ""),
-            comment: candidate.entry.keywords.join(", "),
-            action: "copy:" + candidate.character,
-            icon: "unicode:" + candidate.character,
-            categories: ["Emoji & Unicode Launcher"],
-            _preScored: candidate.score,
-            _idx: candidate.order
-        }));
+        return ranked.map(candidate => {
+            const text = rowText(candidate.entry, candidate.character, candidate.nerdFont);
+            return {
+                name: text.name,
+                comment: text.comment,
+                action: "copy:" + candidate.character,
+                icon: "unicode:" + candidate.character,
+                categories: ["Emoji & Unicode Launcher"],
+                _preScored: candidate.score,
+                _idx: candidate.order
+            };
+        });
     }
 
     function trackRecentEmoji(character) {
